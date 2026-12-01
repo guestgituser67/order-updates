@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: order-updates
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: SENT_DM_API_KEY
+        sync: false
+      - key: BUSINESS_NAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SENT_DM_WEBHOOK_SECRET
+        sync: false
+      - key: BUSINESS_TIMEZONE
+        value: America/New_York
+      - key: DEFAULT_COUNTRY_CODE
+        value: "+1"
+      - key: TRUST_PROXY
+        value: "1"

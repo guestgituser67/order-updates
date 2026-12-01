@@ -1,0 +1,44 @@
+{
+  "name": "order_delivered_tracking",
+  "category": "UTILITY",
+  "language": "en_US",
+  "submit_for_review": true,
+  "definition": {
+    "body": {
+      "multiChannel": {
+        "type": "text",
+        "template": "Hi {{0:variable}}, your order {{1:variable}} was delivered. Order details: {{2:variable}}\n\nThank you for your order.",
+        "variables": [
+          {
+            "id": 0,
+            "name": "customer_name",
+            "type": "variable",
+            "props": {
+              "variableType": "text",
+              "sample": "Maria"
+            }
+          },
+          {
+            "id": 1,
+            "name": "order_number",
+            "type": "variable",
+            "props": {
+              "variableType": "text",
+              "sample": "MG-10042"
+            }
+          },
+          {
+            "id": 2,
+            "name": "tracking_link",
+            "type": "variable",
+            "props": {
+              "variableType": "text",
+              "sample": "https://shop.example.com/track/Zx81Qm"
+            }
+          }
+        ]
+      }
+    },
+    "definitionVersion": "1.0"
+  }
+}
