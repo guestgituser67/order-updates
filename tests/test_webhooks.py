@@ -259,3 +259,43 @@ def test_processing_failure_releases_the_event_so_a_retry_works(env: Env, monkey
     assert first.status_code == 500  # type: ignore[attr-defined]
     assert second.status_code == 200  # type: ignore[attr-defined]
     assert latest(env, order["id"])["status"] == "delivered"
+
+
+def test_older_x_webhook_headers_are_accepted(env: Env) -> None:
+    order = env.order()
+    body = json.dumps(
+        {"field": "message", "event": "message.delivered", "payload": {"message_id": "msg-1", "channel": "sms"}}
+    )
+    response = env.post_signed(body, prefix="x-webhook-")
+    assert response.status_code == 200  # type: ignore[attr-defined]
+    assert latest(env, order["id"])["status"] == "delivered"
+
+
+def test_standard_headers_win_over_older_ones(env: Env) -> None:
+    import base64
+    import hashlib
+    import hmac
+
+    order = env.order()
+    body = json.dumps(
+        {"field": "message", "event": "message.delivered", "payload": {"message_id": "msg-1", "channel": "sms"}}
+    )
+    stamp = str(int(time.time()))
+    digest = hmac.new(WEBHOOK_KEY, f"evt_std.{stamp}.{body}".encode(), hashlib.sha256).digest()
+    headers = {
+        "webhook-id": "evt_std",
+        "webhook-timestamp": stamp,
+        "webhook-signature": "v1," + base64.b64encode(digest).decode(),
+        "x-webhook-id": "evt_other",
+        "x-webhook-timestamp": "1",
+        "x-webhook-signature": "v1,bogus",
+    }
+    assert env.client.post("/webhooks/sent", content=body, headers=headers).status_code == 200
+    assert latest(env, order["id"])["status"] == "delivered"
+
+
+def test_older_headers_with_a_wrong_signature_are_rejected(env: Env) -> None:
+    env.order()
+    body = json.dumps({"field": "message", "event": "message.delivered", "payload": {"message_id": "msg-1"}})
+    response = env.post_signed(body, prefix="x-webhook-", key=b"another-key-another-key-another-key")
+    assert response.status_code == 401  # type: ignore[attr-defined]

@@ -21,6 +21,13 @@ This project is an order dashboard and a customer tracking page for shops that s
 
 Both buttons deploy the app with a Postgres database that you provide, because neither Vercel nor Render keeps files between restarts on a free plan. The steps are under [Deploying](#deploying).
 
+**Key Sent integration files**
+
+- [`order_updates/sentclient.py`](order_updates/sentclient.py) is the only code that calls the Sent SDK: sends, status reads, templates and channels.
+- [`order_updates/webhooks.py`](order_updates/webhooks.py) checks the webhook signature and handles each event.
+- [`order_updates/updates.py`](order_updates/updates.py) builds every send with its template, parameters and idempotency key.
+- [`order_updates/templates/`](order_updates/templates) holds the five templates that add the tracking link.
+
 ## The problem
 
 A customer who orders online wants to know where the package is. A shop that sends every update by SMS loses the customers who never see SMS, and a shop that sends everything by WhatsApp loses the customers who are not on it. Most examples also pick one channel in code, so a failed message stays failed, and nobody can tell afterwards why a customer never heard about a delivery.

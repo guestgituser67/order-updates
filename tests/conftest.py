@@ -147,15 +147,21 @@ class Env:
         return self.post_signed(document, webhook_id=webhook_id, timestamp=timestamp, key=key)
 
     def post_signed(
-        self, document: str, *, webhook_id: str | None = None, timestamp: str | None = None, key: bytes = WEBHOOK_KEY
+        self,
+        document: str,
+        *,
+        webhook_id: str | None = None,
+        timestamp: str | None = None,
+        key: bytes = WEBHOOK_KEY,
+        prefix: str = "webhook-",
     ) -> object:
         identifier = webhook_id or f"evt_{uuid.uuid4().hex}"
         stamp = timestamp or str(int(time.time()))
         digest = hmac.new(key, f"{identifier}.{stamp}.{document}".encode(), hashlib.sha256).digest()
         headers = {
-            "webhook-id": identifier,
-            "webhook-timestamp": stamp,
-            "webhook-signature": "v1," + base64.b64encode(digest).decode(),
+            f"{prefix}id": identifier,
+            f"{prefix}timestamp": stamp,
+            f"{prefix}signature": "v1," + base64.b64encode(digest).decode(),
             "content-type": "application/json",
         }
         return self.client.post("/webhooks/sent", content=document, headers=headers)

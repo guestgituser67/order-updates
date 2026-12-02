@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
+from starlette.datastructures import Headers
 
 from .lifecycle import event_from_payload, ingest
 from .models import Message, WebhookEvent, utcnow
@@ -125,6 +126,10 @@ def handle(state: AppState, webhook_id: str, timestamp: str, signature: str, raw
         return JSONResponse({"error": "The event could not be processed. Try again.", "code": "processing_failed"}, 500)
 
 
+def _header(headers: Headers, name: str) -> str:
+    return headers.get(f"webhook-{name}") or headers.get(f"x-webhook-{name}") or ""
+
+
 @router.post("/webhooks/sent")
 async def receive(request: Request) -> JSONResponse:
     raw = await request.body()
@@ -132,8 +137,8 @@ async def receive(request: Request) -> JSONResponse:
     return await run_in_threadpool(
         handle,
         get_state(request),
-        headers.get("webhook-id", ""),
-        headers.get("webhook-timestamp", ""),
-        headers.get("webhook-signature", ""),
+        _header(headers, "id"),
+        _header(headers, "timestamp"),
+        _header(headers, "signature"),
         raw,
     )

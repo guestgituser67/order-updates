@@ -87,7 +87,7 @@ def pick_template(candidates: Sequence[str], statuses: dict[str, str] | None) ->
     for name in candidates:
         if statuses.get(name) == "APPROVED":
             return name
-    return candidates[0]
+    return candidates[-1]
 
 
 def resolve_template(gateway: SentGateway, candidates: Sequence[str]) -> str:
