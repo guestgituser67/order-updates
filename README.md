@@ -431,26 +431,34 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the checks to run before a pull reque
 
 ## FAQ
 
-Why does the app not choose the channel itself?
+**Why does the app not choose the channel itself?**
+
 Sent already knows which channels can reach a phone, and it reroutes a failed message without another request. Choosing in this app would repeat that work and would lose the reroute.
 
-Do I need WhatsApp to use this?
+**Do I need WhatsApp to use this?**
+
 No. With only SMS connected, every update goes out by SMS and the app works. A failed update is not retried on another channel, because there is no other channel. Connect WhatsApp or RCS to get fallback.
 
-Can I pin an order to one channel?
+**Can I pin an order to one channel?**
+
 Yes. Choose SMS only, WhatsApp only or RCS only in the new order form. The update fails when that channel fails, and the dashboard says why.
 
-Why do I see two texts for one update?
+**Why do I see two texts for one update?**
+
 You should not. Each update has one idempotency key, so a double click or a retry returns the first message. A reroute is one message that tried more than one route.
 
-Why is an update still queued in sandbox mode?
+**Why is an update still queued in sandbox mode?**
+
 Sandbox responses are sample data and cannot be read back. Turn `SENT_SANDBOX` off to see real statuses.
 
-Why did an update to a US phone fail?
+**Why did an update to a US phone fail?**
+
 US carriers need a registered sender. Finish 10DLC registration in the Sent dashboard, then use Retry on the failed update.
 
-Can customers reply to these texts?
+**Can customers reply to these texts?**
+
 The order templates are one way. Replies go to Sent, and handling them is outside what this repo does.
 
-Where is the data kept?
+**Where is the data kept?**
+
 In `./data/orders.db` by default, or in the Postgres database named by `DATABASE_URL`.
