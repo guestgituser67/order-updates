@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Track your order</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  <header class="topbar narrow-bar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>
+        </span>
+        <span id="business"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="frame narrow" id="main" style="min-height: calc(100vh - 58px)" aria-live="polite">
+    <section class="band pad"><p class="muted">Loading your order.</p></section>
+  </main>
+
+  <script type="module" src="/static/js/track.js"></script>
+</body>
+</html>

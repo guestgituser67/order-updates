@@ -1,0 +1,44 @@
+{
+  "name": "order_out_for_delivery_tracking",
+  "category": "UTILITY",
+  "language": "en_US",
+  "submit_for_review": true,
+  "definition": {
+    "body": {
+      "multiChannel": {
+        "type": "text",
+        "template": "Your order {{0:variable}} is out for delivery and should arrive on {{1:variable}}. Track it here: {{2:variable}}\n\nThank you for your business.",
+        "variables": [
+          {
+            "id": 0,
+            "name": "order_number",
+            "type": "variable",
+            "props": {
+              "variableType": "text",
+              "sample": "MG-10042"
+            }
+          },
+          {
+            "id": 1,
+            "name": "delivery_date",
+            "type": "variable",
+            "props": {
+              "variableType": "text",
+              "sample": "Dec 31, 2026"
+            }
+          },
+          {
+            "id": 2,
+            "name": "tracking_link",
+            "type": "variable",
+            "props": {
+              "variableType": "text",
+              "sample": "https://shop.example.com/track/Zx81Qm"
+            }
+          }
+        ]
+      }
+    },
+    "definitionVersion": "1.0"
+  }
+}
