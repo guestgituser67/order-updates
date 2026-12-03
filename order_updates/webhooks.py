@@ -98,11 +98,11 @@ def _apply(state: AppState, webhook_id: str, document: dict[str, object]) -> str
         return "processed"
 
 
-def handle(state: AppState, webhook_id: str, timestamp: str, signature: str, raw: bytes) -> JSONResponse:
+def handle(state: AppState, signed_id: str, event_id: str, timestamp: str, signature: str, raw: bytes) -> JSONResponse:
     secret = state.settings.sent_dm_webhook_secret
     if not secret:
         return JSONResponse({"error": "The webhook secret is not set on this server.", "code": "no_secret"}, 503)
-    if not verify_signature(raw, webhook_id, timestamp, signature, secret):
+    if not event_id or not verify_signature(raw, signed_id, timestamp, signature, secret):
         return JSONResponse({"error": "The webhook signature is not valid.", "code": "bad_signature"}, 401)
 
     try:
@@ -116,29 +116,37 @@ def handle(state: AppState, webhook_id: str, timestamp: str, signature: str, raw
     if not isinstance(message_id, str) or not message_id or event_from_payload(document, utcnow()) is None:
         return _reply("ignored")
 
-    if not _claim(state, webhook_id, str(document.get("event") or ""), message_id, raw.decode("utf-8", "replace")):
+    if not _claim(state, event_id, str(document.get("event") or ""), message_id, raw.decode("utf-8", "replace")):
         return _reply("duplicate")
     try:
-        return _reply(_apply(state, webhook_id, document))
+        return _reply(_apply(state, event_id, document))
     except Exception:
-        log.exception("Could not process webhook event %s.", webhook_id)
-        _release(state, webhook_id)
+        log.exception("Could not process webhook event %s.", event_id)
+        _release(state, event_id)
         return JSONResponse({"error": "The event could not be processed. Try again.", "code": "processing_failed"}, 500)
 
 
-def _header(headers: Headers, name: str) -> str:
-    return headers.get(f"webhook-{name}") or headers.get(f"x-webhook-{name}") or ""
+def _delivery_ids(headers: Headers) -> tuple[str, str]:
+    """Return (signed_id, event_id) from one header set, never a mix of both.
+
+    v2 sends `webhook-id`, which is signed and unique per event. v1 sends the constant subscription id in
+    `x-webhook-id` (signed) and the unique per-event id in `x-webhook-event-id` (used to deduplicate).
+    """
+    if "webhook-id" in headers:
+        webhook_id = headers["webhook-id"]
+        return webhook_id, webhook_id
+    return headers.get("x-webhook-id", ""), headers.get("x-webhook-event-id", "")
+
+
+def _stamp_and_signature(headers: Headers) -> tuple[str, str]:
+    prefix = "webhook-" if "webhook-id" in headers else "x-webhook-"
+    return headers.get(f"{prefix}timestamp", ""), headers.get(f"{prefix}signature", "")
 
 
 @router.post("/webhooks/sent")
 async def receive(request: Request) -> JSONResponse:
     raw = await request.body()
     headers = request.headers
-    return await run_in_threadpool(
-        handle,
-        get_state(request),
-        _header(headers, "id"),
-        _header(headers, "timestamp"),
-        _header(headers, "signature"),
-        raw,
-    )
+    signed_id, event_id = _delivery_ids(headers)
+    timestamp, signature = _stamp_and_signature(headers)
+    return await run_in_threadpool(handle, get_state(request), signed_id, event_id, timestamp, signature, raw)

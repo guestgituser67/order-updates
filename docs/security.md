@@ -2,7 +2,7 @@
 
 ## Webhooks
 
-Webhook signatures are verified in constant time. Requests older than five minutes are refused, and each event id is processed once.
+Webhook signatures are verified in constant time. Requests older than five minutes are refused, and each event id is processed once. Deliveries with the `webhook-id` header are signed and deduplicated by that id. Older deliveries with `x-webhook-*` headers are signed with `x-webhook-id`, which is the same on every delivery, so they are deduplicated by `x-webhook-event-id` and refused when it is missing. The two header sets are never mixed.
 
 ## Admin access
 

@@ -154,6 +154,7 @@ class Env:
         timestamp: str | None = None,
         key: bytes = WEBHOOK_KEY,
         prefix: str = "webhook-",
+        event_id: str | None = None,
     ) -> object:
         identifier = webhook_id or f"evt_{uuid.uuid4().hex}"
         stamp = timestamp or str(int(time.time()))
@@ -164,6 +165,8 @@ class Env:
             f"{prefix}signature": "v1," + base64.b64encode(digest).decode(),
             "content-type": "application/json",
         }
+        if prefix == "x-webhook-":
+            headers["x-webhook-event-id"] = event_id or f"evt_{uuid.uuid4().hex}"
         return self.client.post("/webhooks/sent", content=document, headers=headers)
 
 

@@ -5,7 +5,9 @@ import time
 from collections.abc import Callable
 
 import pytest
+from sqlalchemy import select
 
+from order_updates.models import WebhookEvent
 from tests.conftest import WEBHOOK_KEY, Env
 
 
@@ -299,3 +301,74 @@ def test_older_headers_with_a_wrong_signature_are_rejected(env: Env) -> None:
     body = json.dumps({"field": "message", "event": "message.delivered", "payload": {"message_id": "msg-1"}})
     response = env.post_signed(body, prefix="x-webhook-", key=b"another-key-another-key-another-key")
     assert response.status_code == 401  # type: ignore[attr-defined]
+
+
+def _body(message_id: str, status: str) -> str:
+    return json.dumps({"field": "message", "event": f"message.{status}", "payload": {"message_id": message_id}})
+
+
+def test_v1_events_from_one_webhook_are_each_stored(env: Env) -> None:
+    order = env.order()
+    first = env.post_signed(_body("msg-1", "sent"), webhook_id="sub_constant", prefix="x-webhook-", event_id="evt_one")
+    second = env.post_signed(
+        _body("msg-1", "delivered"), webhook_id="sub_constant", prefix="x-webhook-", event_id="evt_two"
+    )
+    assert first.json()["result"] != "duplicate"  # type: ignore[attr-defined]
+    assert second.json()["result"] != "duplicate"  # type: ignore[attr-defined]
+    assert latest(env, order["id"])["status"] == "delivered"
+    with env.state.db.session() as session:
+        ids = set(session.scalars(select(WebhookEvent.id)))
+    assert {"evt_one", "evt_two"} <= ids
+    assert "sub_constant" not in ids
+
+
+def test_v1_repeat_of_the_same_event_id_is_a_duplicate(env: Env) -> None:
+    env.order()
+    kwargs = {"webhook_id": "sub_constant", "prefix": "x-webhook-", "event_id": "evt_same"}
+    first = env.post_signed(_body("msg-1", "delivered"), **kwargs)  # type: ignore[arg-type]
+    second = env.post_signed(_body("msg-1", "delivered"), **kwargs)  # type: ignore[arg-type]
+    assert first.json()["result"] != "duplicate"  # type: ignore[attr-defined]
+    assert second.json()["result"] == "duplicate"  # type: ignore[attr-defined]
+
+
+def test_v1_without_an_event_id_is_rejected(env: Env) -> None:
+    import base64
+    import hashlib
+    import hmac
+
+    env.order()
+    body = _body("msg-1", "delivered")
+    stamp = str(int(time.time()))
+    digest = hmac.new(WEBHOOK_KEY, f"sub_constant.{stamp}.{body}".encode(), hashlib.sha256).digest()
+    headers = {
+        "x-webhook-id": "sub_constant",
+        "x-webhook-timestamp": stamp,
+        "x-webhook-signature": "v1," + base64.b64encode(digest).decode(),
+    }
+    response = env.client.post("/webhooks/sent", content=body, headers=headers)
+    assert response.status_code == 401  # type: ignore[attr-defined]
+
+
+def test_both_header_sets_use_v2_consistently(env: Env) -> None:
+    import base64
+    import hashlib
+    import hmac
+
+    env.order()
+    body = _body("msg-1", "delivered")
+    stamp = str(int(time.time()))
+    digest = hmac.new(WEBHOOK_KEY, f"evt_v2.{stamp}.{body}".encode(), hashlib.sha256).digest()
+    headers = {
+        "webhook-id": "evt_v2",
+        "webhook-timestamp": stamp,
+        "webhook-signature": "v1," + base64.b64encode(digest).decode(),
+        "x-webhook-id": "sub_constant",
+        "x-webhook-event-id": "evt_v1",
+        "x-webhook-timestamp": stamp,
+        "x-webhook-signature": "v1,bogus",
+    }
+    assert env.client.post("/webhooks/sent", content=body, headers=headers).status_code == 200  # type: ignore[attr-defined]
+    with env.state.db.session() as session:
+        ids = set(session.scalars(select(WebhookEvent.id)))
+    assert "evt_v2" in ids
+    assert "evt_v1" not in ids
